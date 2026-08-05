@@ -36,6 +36,8 @@ import portablejim.bbw.core.items.ItemRestrictedWandBasic;
 import portablejim.bbw.core.items.ItemUnrestrictedWand;
 import portablejim.bbw.core.wands.RestrictedWand;
 import portablejim.bbw.core.wands.UnbreakingWand;
+import portablejim.bbw.network.PacketPatternWandUpdate;
+import portablejim.bbw.network.PacketSyncPalette;
 import portablejim.bbw.network.PacketWandActivate;
 import portablejim.bbw.network.SynchronizeAEItemQuantity;
 import portablejim.bbw.proxy.IProxy;
@@ -78,6 +80,7 @@ public class BetterBuildersWandsMod {
     public static ItemRestrictedWandAdvanced itemIronWand;
     public static ItemUnrestrictedWand itemDiamondWand;
     public static ItemUnrestrictedWand itemUnbreakableWand;
+    public static portablejim.bbw.core.items.ItemPatternWand itemPatternWand;
 
     public SimpleNetworkWrapper networkWrapper;
 
@@ -97,6 +100,10 @@ public class BetterBuildersWandsMod {
         GameRegistry.registerItem(itemIronWand, "wandIron");
         GameRegistry.registerItem(itemUnbreakableWand, "wandUnbreakable");
 
+        // Register pattern wand (for testing)
+        itemPatternWand = new portablejim.bbw.core.items.ItemPatternWand(new UnbreakingWand());
+        GameRegistry.registerItem(itemPatternWand, "wandPatternUnbreakable");
+
         configValues = new ConfigValues(event.getSuggestedConfigurationFile());
         configValues.loadConfigFile();
 
@@ -108,6 +115,9 @@ public class BetterBuildersWandsMod {
         GameRegistry.registerItem(itemDiamondWand, "wandDiamond");
         networkWrapper = NetworkRegistry.INSTANCE.newSimpleChannel("bbwands");
         networkWrapper.registerMessage(PacketWandActivate.Handler.class, PacketWandActivate.class, 0, Side.SERVER);
+        networkWrapper.registerMessage(PacketSyncPalette.Handler.class, PacketSyncPalette.class, 3, Side.SERVER);
+        networkWrapper
+                .registerMessage(PacketPatternWandUpdate.Handler.class, PacketPatternWandUpdate.class, 4, Side.SERVER);
 
         if (Loader.isModLoaded("appliedenergistics2")) {
             networkWrapper.registerMessage(
@@ -140,6 +150,9 @@ public class BetterBuildersWandsMod {
     @EventHandler
     public void init(FMLInitializationEvent event) {
         proxy.RegisterEvents();
+
+        // Register GUI handler for pattern wand
+        NetworkRegistry.INSTANCE.registerGuiHandler(instance, new portablejim.bbw.core.gui.PatternWandGuiHandler());
 
         if (configValues.ENABLE_STONE_WAND) GameRegistry.addRecipe(
                 new ShapedOreRecipe(
@@ -194,6 +207,18 @@ public class BetterBuildersWandsMod {
         itemUnbreakableWand.addSubMeta(14);
         GameRegistry.addRecipe(new ShapelessRecipes(newWand(13), Arrays.asList(newWand(12), newWand(12))));
         GameRegistry.addRecipe(new ShapelessRecipes(newWand(14), Arrays.asList(newWand(13), newWand(13))));
+
+        // Pattern wand recipe - use nether star for testing
+        GameRegistry.addRecipe(
+                new ShapedOreRecipe(
+                        new ItemStack(itemPatternWand),
+                        "  P",
+                        " S ",
+                        "S  ",
+                        'S',
+                        "stickWood",
+                        'P',
+                        Items.nether_star));
 
         if (Loader.isModLoaded("ArchitectureCraft")) {
             ArchitectureCraftCustomMapping.register();

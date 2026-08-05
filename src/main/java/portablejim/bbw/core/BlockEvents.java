@@ -1,5 +1,6 @@
 package portablejim.bbw.core;
 
+import java.util.LinkedHashMap;
 import java.util.LinkedList;
 
 import net.minecraft.block.Block;
@@ -20,7 +21,10 @@ import portablejim.bbw.BetterBuildersWandsMod;
 import portablejim.bbw.basics.Point3d;
 import portablejim.bbw.compat.ztones.Ztones;
 import portablejim.bbw.core.conversion.CustomMapping;
+import portablejim.bbw.core.items.IPatternWandItem;
 import portablejim.bbw.core.items.IWandItem;
+import portablejim.bbw.core.pattern.PaletteEntry;
+import portablejim.bbw.core.pattern.PatternWandWorker;
 import portablejim.bbw.core.wands.IWand;
 import portablejim.bbw.shims.BasicPlayerShim;
 import portablejim.bbw.shims.BasicWorldShim;
@@ -43,70 +47,114 @@ public class BlockEvents {
                 playerShim = new CreativePlayerShim(event.player);
             }
             IWorldShim worldShim = new BasicWorldShim(event.player.getEntityWorld());
-            if (event.currentItem.getItem() instanceof IWandItem) {
-                IWandItem wandItem = (IWandItem) event.currentItem.getItem();
-                IWand wand = wandItem.getWand();
 
-                WandWorker worker = new WandWorker(wand, playerShim, worldShim);
+            Point3d clickedPos = new Point3d(event.target.blockX, event.target.blockY, event.target.blockZ);
 
-                Point3d clickedPos = new Point3d(event.target.blockX, event.target.blockY, event.target.blockZ);
-                // ItemStack pickBlock = worldShim.getBlock(clickedPos).getPickBlock(event.target,
-                // playerShim.getPlayer().getEntityWorld(), clickedPos.x, clickedPos.y, clickedPos.z,
-                // playerShim.getPlayer());
-                ItemStack sourceItems = worker.getProperItemStack(worldShim, playerShim, clickedPos);
+            // Check if this is a pattern wand
+            if (event.currentItem.getItem() instanceof IPatternWandItem) {
+                handlePatternWandHighlight(event, playerShim, worldShim, clickedPos);
+            } else {
+                handleRegularWandHighlight(event, playerShim, worldShim, clickedPos);
+            }
+        }
+    }
 
-                if (sourceItems != null && sourceItems.getItem() instanceof ItemBlock) {
-                    Block targetedBlock = worldShim.getBlock(clickedPos);
-                    int meta = worldShim.getMetadata(clickedPos);
-                    CustomMapping customMapping = BetterBuildersWandsMod.instance.mappingManager
-                            .getMapping(targetedBlock, meta);
+    private void handlePatternWandHighlight(DrawBlockHighlightEvent event, IPlayerShim playerShim, IWorldShim worldShim,
+            Point3d clickedPos) {
+        IPatternWandItem wandItem = (IPatternWandItem) event.currentItem.getItem();
+        IWand wand = wandItem.getWand();
 
-                    int numBlocks;
+        PatternWandWorker worker = new PatternWandWorker(
+                wand,
+                playerShim,
+                worldShim,
+                wandItem.getPattern(event.currentItem),
+                wandItem.getPalette(event.currentItem));
 
-                    if (Ztones.isLoaded() && sourceItems.getItem() == Item.getItemFromBlock(Blocks.cobblestone)
-                            && playerShim.getPlayer().inventory.hasItem(Ztones.getOfanix())) {
-                        numBlocks = wand.getMaxBlocks(event.currentItem);
-                    } else {
-                        numBlocks = Math.min(
-                                wand.getMaxBlocks(event.currentItem),
-                                playerShim.countItems(
-                                        sourceItems,
-                                        customMapping != null && customMapping.shouldCopyTileNBT()));
-                    }
+        int numBlocks = wand.getMaxBlocks(event.currentItem);
 
-                    LinkedList<Point3d> blocks = worker.getBlockPositionList(
-                            clickedPos,
-                            ForgeDirection.getOrientation(event.target.sideHit),
-                            numBlocks,
-                            wandItem.getMode(event.currentItem),
-                            wandItem.getFaceLock(event.currentItem),
-                            wandItem.getFluidMode(event.currentItem),
-                            customMapping != null && customMapping.shouldCopyTileNBT());
-                    if (!blocks.isEmpty()) {
-                        GL11.glDisable(GL11.GL_TEXTURE_2D);
-                        GL11.glEnable(GL11.GL_BLEND);
-                        GL11.glDepthMask(true);
-                        GL11.glLineWidth(2.5F);
-                        for (Point3d block : blocks) {
-                            AxisAlignedBB boundingBox = AxisAlignedBB
-                                    .getBoundingBox(block.x, block.y, block.z, block.x + 1, block.y + 1, block.z + 1)
-                                    .contract(0.005, 0.005, 0.005);
-                            double interpolatedX = event.player.lastTickPosX
-                                    + (event.player.posX - event.player.lastTickPosX) * event.partialTicks;
-                            double interpolatedY = event.player.lastTickPosY
-                                    + (event.player.posY - event.player.lastTickPosY) * event.partialTicks;
-                            double interpolatedZ = event.player.lastTickPosZ
-                                    + (event.player.posZ - event.player.lastTickPosZ) * event.partialTicks;
-                            RenderGlobal.drawOutlinedBoundingBox(
-                                    boundingBox.getOffsetBoundingBox(-interpolatedX, -interpolatedY, -interpolatedZ),
-                                    0xC0C0C0);
-                        }
-                        GL11.glEnable(GL11.GL_TEXTURE_2D);
-                        GL11.glDisable(GL11.GL_BLEND);
-                    }
+        LinkedHashMap<Point3d, PaletteEntry> blockPosMap = worker.getPatternBlockPositionList(
+                clickedPos,
+                ForgeDirection.getOrientation(event.target.sideHit),
+                numBlocks,
+                wandItem.getMode(event.currentItem),
+                wandItem.getFaceLock(event.currentItem),
+                wandItem.getFluidMode(event.currentItem));
+
+        LinkedList<Point3d> blocks = worker.getPreviewPositions(blockPosMap);
+
+        if (!blocks.isEmpty()) {
+            renderHighlightBoxes(event, blocks);
+        }
+    }
+
+    private void handleRegularWandHighlight(DrawBlockHighlightEvent event, IPlayerShim playerShim, IWorldShim worldShim,
+            Point3d clickedPos) {
+        if (event.currentItem.getItem() instanceof IWandItem) {
+            IWandItem wandItem = (IWandItem) event.currentItem.getItem();
+            IWand wand = wandItem.getWand();
+
+            WandWorker worker = new WandWorker(wand, playerShim, worldShim);
+
+            ItemStack sourceItems = worker.getProperItemStack(worldShim, playerShim, clickedPos);
+
+            if (sourceItems != null && sourceItems.getItem() instanceof ItemBlock) {
+                Block targetedBlock = worldShim.getBlock(clickedPos);
+                int meta = worldShim.getMetadata(clickedPos);
+                CustomMapping customMapping = BetterBuildersWandsMod.instance.mappingManager
+                        .getMapping(targetedBlock, meta);
+
+                int numBlocks;
+
+                if (Ztones.isLoaded() && sourceItems.getItem() == Item.getItemFromBlock(Blocks.cobblestone)
+                        && playerShim.getPlayer().inventory.hasItem(Ztones.getOfanix())) {
+                    numBlocks = wand.getMaxBlocks(event.currentItem);
+                } else {
+                    numBlocks = Math.min(
+                            wand.getMaxBlocks(event.currentItem),
+                            playerShim.countItems(
+                                    sourceItems,
+                                    customMapping != null && customMapping.shouldCopyTileNBT()));
+                }
+
+                LinkedList<Point3d> blocks = worker.getBlockPositionList(
+                        clickedPos,
+                        ForgeDirection.getOrientation(event.target.sideHit),
+                        numBlocks,
+                        wandItem.getMode(event.currentItem),
+                        wandItem.getFaceLock(event.currentItem),
+                        wandItem.getFluidMode(event.currentItem),
+                        customMapping != null && customMapping.shouldCopyTileNBT());
+
+                if (!blocks.isEmpty()) {
+                    renderHighlightBoxes(event, blocks);
                 }
             }
         }
-        // FMLLog.info("Happened!" + event.target.toString());
+    }
+
+    private void renderHighlightBoxes(DrawBlockHighlightEvent event, LinkedList<Point3d> blocks) {
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        GL11.glEnable(GL11.GL_BLEND);
+        GL11.glDepthMask(true);
+        GL11.glLineWidth(2.5F);
+
+        for (Point3d block : blocks) {
+            AxisAlignedBB boundingBox = AxisAlignedBB
+                    .getBoundingBox(block.x, block.y, block.z, block.x + 1, block.y + 1, block.z + 1)
+                    .contract(0.005, 0.005, 0.005);
+            double interpolatedX = event.player.lastTickPosX
+                    + (event.player.posX - event.player.lastTickPosX) * event.partialTicks;
+            double interpolatedY = event.player.lastTickPosY
+                    + (event.player.posY - event.player.lastTickPosY) * event.partialTicks;
+            double interpolatedZ = event.player.lastTickPosZ
+                    + (event.player.posZ - event.player.lastTickPosZ) * event.partialTicks;
+            RenderGlobal.drawOutlinedBoundingBox(
+                    boundingBox.getOffsetBoundingBox(-interpolatedX, -interpolatedY, -interpolatedZ),
+                    0xC0C0C0);
+        }
+
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        GL11.glDisable(GL11.GL_BLEND);
     }
 }
