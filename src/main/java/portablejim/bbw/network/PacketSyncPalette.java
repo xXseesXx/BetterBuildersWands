@@ -1,16 +1,14 @@
 package portablejim.bbw.network;
 
 import net.minecraft.entity.player.EntityPlayerMP;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.nbt.NBTTagList;
+import net.minecraftforge.common.util.Constants;
 
 import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import io.netty.buffer.ByteBuf;
-import net.minecraftforge.common.util.Constants;
 import portablejim.bbw.core.items.IPatternWandItem;
 
 /**
@@ -46,14 +44,18 @@ public class PacketSyncPalette implements IMessage {
             if (heldItem != null && heldItem.getItem() instanceof IPatternWandItem) {
                 // Apply the palette data to the wand
                 NBTTagCompound itemNBT = heldItem.hasTagCompound() ? heldItem.getTagCompound() : new NBTTagCompound();
-                NBTTagCompound bbwNBT = itemNBT.hasKey("bbw", Constants.NBT.TAG_COMPOUND) 
-                        ? itemNBT.getCompoundTag("bbw") 
+                NBTTagCompound bbwNBT = itemNBT.hasKey("bbw", Constants.NBT.TAG_COMPOUND)
+                        ? itemNBT.getCompoundTag("bbw")
                         : new NBTTagCompound();
 
                 // Copy the palette data
                 if (message.paletteData.hasKey("palette", Constants.NBT.TAG_LIST)) {
                     bbwNBT.setTag("palette", message.paletteData.getTag("palette"));
                 }
+
+                // Increment palette version for TOCTOU protection (spec section 1.3)
+                short currentVersion = bbwNBT.hasKey("paletteVersion") ? bbwNBT.getShort("paletteVersion") : 0;
+                bbwNBT.setShort("paletteVersion", (short) (currentVersion + 1));
 
                 itemNBT.setTag("bbw", bbwNBT);
                 heldItem.setTagCompound(itemNBT);

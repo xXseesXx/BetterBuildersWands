@@ -1,5 +1,6 @@
 package portablejim.bbw.core.items;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -22,7 +23,15 @@ import portablejim.bbw.basics.EnumFluidLock;
 import portablejim.bbw.basics.EnumLock;
 import portablejim.bbw.basics.EnumNoiseMode;
 import portablejim.bbw.basics.Point3d;
-import portablejim.bbw.core.pattern.*;
+import portablejim.bbw.core.pattern.GradientNoisePattern;
+import portablejim.bbw.core.pattern.GridPattern;
+import portablejim.bbw.core.pattern.IPlacementPattern;
+import portablejim.bbw.core.pattern.NoisePattern;
+import portablejim.bbw.core.pattern.PaletteEntry;
+import portablejim.bbw.core.pattern.PatternPalette;
+import portablejim.bbw.core.pattern.PatternWandWorker;
+import portablejim.bbw.core.pattern.RandomPattern;
+import portablejim.bbw.core.pattern.ScaledPattern;
 import portablejim.bbw.core.wands.IWand;
 import portablejim.bbw.shims.BasicPlayerShim;
 import portablejim.bbw.shims.BasicWorldShim;
@@ -69,7 +78,8 @@ public class ItemPatternWand extends Item implements IPatternWandItem {
      */
     private void registerTestPatterns() {
         // Simple 2x2 checkerboard pattern - uses first 2 palette slots
-        PaletteEntry[] checkerPalette = { PaletteEntry.GAP, PaletteEntry.GAP }; // Placeholder, actual palette comes from GUI
+        PaletteEntry[] checkerPalette = { PaletteEntry.GAP, PaletteEntry.GAP }; // Placeholder, actual palette comes
+                                                                                // from GUI
         int[] checkerCells = { 0, 1, 1, 0 };
         GridPattern checkerPattern = new GridPattern("Checkerboard", 2, 2, checkerCells);
         patterns.put("checkerboard", new PatternWithPalette(checkerPattern, new PatternPalette(checkerPalette)));
@@ -80,20 +90,12 @@ public class ItemPatternWand extends Item implements IPatternWandItem {
         patterns.put("stripes", new PatternWithPalette(stripePattern, new PatternPalette(checkerPalette)));
 
         // 3x3 grid - uses first 2 slots in a frame pattern
-        int[] frameCells = { 
-            0, 0, 0,
-            0, 1, 0,
-            0, 0, 0
-        };
+        int[] frameCells = { 0, 0, 0, 0, 1, 0, 0, 0, 0 };
         GridPattern framePattern = new GridPattern("Frame", 3, 3, frameCells);
         patterns.put("frame", new PatternWithPalette(framePattern, new PatternPalette(checkerPalette)));
 
         // Diagonal pattern
-        int[] diagonalCells = { 
-            0, 1, 0,
-            1, 0, 1,
-            0, 1, 0
-        };
+        int[] diagonalCells = { 0, 1, 0, 1, 0, 1, 0, 1, 0 };
         GridPattern diagonalPattern = new GridPattern("Diagonal", 3, 3, diagonalCells);
         patterns.put("diagonal", new PatternWithPalette(diagonalPattern, new PatternPalette(checkerPalette)));
 
@@ -178,67 +180,141 @@ public class ItemPatternWand extends Item implements IPatternWandItem {
             return false;
         }
 
-        if (!world.isRemote) {
-            IPlayerShim playerShim = player.capabilities.isCreativeMode ? new CreativePlayerShim(player)
-                    : new BasicPlayerShim(player);
-            IWorldShim worldShim = new BasicWorldShim(world);
-
-            PatternWandWorker worker = new PatternWandWorker(
-                    wand,
-                    playerShim,
-                    worldShim,
-                    getPattern(itemstack),
-                    getPalette(itemstack));
-
-            Point3d clickedPos = new Point3d(x, y, z);
-            
-            // Set noise offset based on noise mode
-            worker.setNoiseOffset(getNoiseMode(itemstack), clickedPos, world.getSeed());
-
-            // Get max blocks (limited by wand tier)
-            int numBlocks = wand.getMaxBlocks(itemstack);
-
-            // Get pattern placement plan
-            LinkedHashMap<Point3d, PaletteEntry> blockPosMap = worker.getPatternBlockPositionList(
-                    clickedPos,
-                    ForgeDirection.getOrientation(side),
-                    numBlocks,
-                    getMode(itemstack),
-                    getFaceLock(itemstack),
-                    getFluidMode(itemstack));
-
-            // Place the blocks
-            List<Point3d> placedBlocks = worker
-                    .placePatternBlocks(itemstack, blockPosMap, clickedPos, playerShim, side, hitX, hitY, hitZ);
-
-            // Store placement info in NBT
-            if (!placedBlocks.isEmpty()) {
-                int[] placedIntArray = new int[placedBlocks.size() * 3];
-                for (int i = 0; i < placedBlocks.size(); i++) {
-                    Point3d currentPoint = placedBlocks.get(i);
-                    placedIntArray[i * 3] = currentPoint.x;
-                    placedIntArray[i * 3 + 1] = currentPoint.y;
-                    placedIntArray[i * 3 + 2] = currentPoint.z;
-                }
-
-                NBTTagCompound itemNBT = itemstack.hasTagCompound() ? itemstack.getTagCompound() : new NBTTagCompound();
-                NBTTagCompound bbwCompound = itemNBT.hasKey("bbw", Constants.NBT.TAG_COMPOUND)
-                        ? itemNBT.getCompoundTag("bbw")
-                        : new NBTTagCompound();
-
-                bbwCompound.setIntArray("lastPlaced", placedIntArray);
-                bbwCompound.setString("patternId", getPatternId(itemstack));
-                itemstack.setTagInfo("bbw", bbwCompound);
-            }
+        // CLIENT-AUTHORITATIVE MODEL (spec v2.0.0, section 0)
+        // Client calculates pattern, server validates bounds/resources only
+        if (world.isRemote) {
+            // Client-side: calculate pattern and send packet
+            calculateAndSendPattern(itemstack, player, world, x, y, z, side, hitX, hitY, hitZ);
         }
+        // Server does nothing here - placement is handled by PacketPlacePatternBlocks.Handler
 
         return true;
+    }
+
+    /**
+     * Client-side pattern calculation and packet sending. Implements CLIENT_AUTHORITATIVE_PATTERN_SPEC v2.0.0, section
+     * 1.4 (chunking if needed).
+     */
+    private void calculateAndSendPattern(ItemStack itemstack, EntityPlayer player, World world, int x, int y, int z,
+            int side, float hitX, float hitY, float hitZ) {
+        IPlayerShim playerShim = player.capabilities.isCreativeMode ? new CreativePlayerShim(player)
+                : new BasicPlayerShim(player);
+        IWorldShim worldShim = new BasicWorldShim(world);
+
+        PatternWandWorker worker = new PatternWandWorker(
+                wand,
+                playerShim,
+                worldShim,
+                getPattern(itemstack),
+                getPalette(itemstack));
+
+        Point3d clickedPos = new Point3d(x, y, z);
+
+        // Set noise offset based on noise mode
+        worker.setNoiseOffset(getNoiseMode(itemstack), clickedPos, world.getSeed());
+
+        // Get max blocks (limited by wand tier)
+        int numBlocks = wand.getMaxBlocks(itemstack);
+
+        // Get pattern placement plan
+        LinkedHashMap<Point3d, PaletteEntry> blockPosMap = worker.getPatternBlockPositionList(
+                clickedPos,
+                ForgeDirection.getOrientation(side),
+                numBlocks,
+                getMode(itemstack),
+                getFaceLock(itemstack),
+                getFluidMode(itemstack));
+
+        // Convert to wire protocol format
+        Point3d startPos = new Point3d(x, y, z).move(ForgeDirection.getOrientation(side));
+        List<portablejim.bbw.network.PacketPlacePatternBlocks.BlockPlacement> placements = new ArrayList<>();
+        PatternPalette palette = getPalette(itemstack);
+
+        for (Map.Entry<Point3d, PaletteEntry> entry : blockPosMap.entrySet()) {
+            Point3d pos = entry.getKey();
+            PaletteEntry paletteEntry = entry.getValue();
+
+            // Skip gaps
+            if (paletteEntry.isGap) {
+                continue;
+            }
+
+            // Find palette index for this entry
+            int paletteIdx = findPaletteIndex(palette, paletteEntry);
+            if (paletteIdx < 0) {
+                continue; // Entry not in palette (shouldn't happen)
+            }
+
+            // Calculate relative position
+            int dx = pos.x - startPos.x;
+            int dy = pos.y - startPos.y;
+            int dz = pos.z - startPos.z;
+
+            // Validate relative position fits in byte range
+            if (dx < -128 || dx > 127 || dy < -128 || dy > 127 || dz < -128 || dz > 127) {
+                continue; // Position out of byte range, skip
+            }
+
+            placements.add(
+                    new portablejim.bbw.network.PacketPlacePatternBlocks.BlockPlacement(
+                            (byte) dx,
+                            (byte) dy,
+                            (byte) dz,
+                            (byte) paletteIdx));
+        }
+
+        // Chunk into packets if needed (spec section 1.4)
+        int maxPerPacket = portablejim.bbw.core.pattern.PatternPlacementValidator.MAX_BLOCKS_PER_PACKET;
+        short paletteVersion = getPaletteVersionShort(itemstack);
+
+        for (int offset = 0; offset < placements.size(); offset += maxPerPacket) {
+            int end = Math.min(offset + maxPerPacket, placements.size());
+            List<portablejim.bbw.network.PacketPlacePatternBlocks.BlockPlacement> chunk = placements
+                    .subList(offset, end);
+
+            portablejim.bbw.network.PacketPlacePatternBlocks packet = new portablejim.bbw.network.PacketPlacePatternBlocks(
+                    startPos.x,
+                    startPos.y,
+                    startPos.z,
+                    (byte) side,
+                    player.dimension,
+                    paletteVersion,
+                    chunk);
+
+            BetterBuildersWandsMod.instance.networkWrapper.sendToServer(packet);
+        }
+    }
+
+    /**
+     * Find the index of a palette entry in the palette array.
+     */
+    private int findPaletteIndex(PatternPalette palette, PaletteEntry entry) {
+        PaletteEntry[] entries = palette.getEntries();
+        for (int i = 0; i < entries.length; i++) {
+            if (entries[i] != null && entries[i].equals(entry)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Get palette version as short for packet.
+     */
+    private short getPaletteVersionShort(ItemStack wand) {
+        if (wand.hasTagCompound() && wand.getTagCompound().hasKey("bbw")) {
+            NBTTagCompound bbwTag = wand.getTagCompound().getCompoundTag("bbw");
+            if (bbwTag.hasKey("paletteVersion")) {
+                return bbwTag.getShort("paletteVersion");
+            }
+        }
+        return 0;
     }
 
     @Override
     public IPlacementPattern getPattern(ItemStack wand) {
         String patternId = getPatternId(wand);
-        
+
         // Get base pattern from registry
         PatternWithPalette pwp = patterns.get(patternId);
         IPlacementPattern basePattern = pwp != null ? pwp.pattern : patterns.get(defaultPatternId).pattern;
@@ -328,22 +404,22 @@ public class ItemPatternWand extends Item implements IPatternWandItem {
                 if (bbwNBT.hasKey("palette", Constants.NBT.TAG_LIST)) {
                     // Build palette from NBT
                     net.minecraft.nbt.NBTTagList paletteList = bbwNBT.getTagList("palette", Constants.NBT.TAG_COMPOUND);
-                    
+
                     PaletteEntry[] entries = new PaletteEntry[paletteList.tagCount()];
-                    
+
                     for (int i = 0; i < paletteList.tagCount(); i++) {
                         NBTTagCompound slotTag = paletteList.getCompoundTagAt(i);
-                        
+
                         // Parse our simplified format: {id: "...", Damage: #, Count: #}
                         if (slotTag.hasKey("id")) {
                             String itemName = slotTag.getString("id");
                             int damage = slotTag.hasKey("Damage") ? slotTag.getShort("Damage") : 0;
                             int count = slotTag.hasKey("Count") ? slotTag.getByte("Count") : 1;
-                            
+
                             // Get the item from registry
                             net.minecraft.item.Item item = (net.minecraft.item.Item) net.minecraft.item.Item.itemRegistry
                                     .getObject(itemName);
-                            
+
                             if (item != null) {
                                 Block block = Block.getBlockFromItem(item);
                                 if (block != null && block != Blocks.air) {
@@ -359,12 +435,12 @@ public class ItemPatternWand extends Item implements IPatternWandItem {
                             entries[i] = PaletteEntry.GAP;
                         }
                     }
-                    
+
                     return new PatternPalette(entries);
                 }
             }
         }
-        
+
         // If no custom palette, return a default empty palette
         PaletteEntry[] emptyPalette = new PaletteEntry[27];
         for (int i = 0; i < 27; i++) {
@@ -512,17 +588,17 @@ public class ItemPatternWand extends Item implements IPatternWandItem {
         // Show current pattern
         IPlacementPattern pattern = getPattern(itemstack);
         lines.add("§bPattern: §f" + pattern.getName());
-        
+
         // Show pattern scale
         int scale = getPatternScale(itemstack);
         if (scale > 1) {
             lines.add("§bScale: §f×" + scale);
         }
-        
+
         // Show noise mode
         EnumNoiseMode noiseMode = getNoiseMode(itemstack);
         lines.add("§bNoise Mode: §f" + noiseMode.name);
-        
+
         // Show number of blocks in palette
         PatternPalette palette = getPalette(itemstack);
         int blockCount = palette.getNonGapCount();

@@ -1,6 +1,11 @@
 package portablejim.bbw.core.pattern;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedList;
+import java.util.Map;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockLiquid;
@@ -9,6 +14,8 @@ import net.minecraft.util.AxisAlignedBB;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.IFluidBlock;
 
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 import portablejim.bbw.basics.EnumFluidLock;
 import portablejim.bbw.basics.EnumLock;
 import portablejim.bbw.basics.Point3d;
@@ -21,7 +28,10 @@ import portablejim.bbw.shims.IWorldShim;
 /**
  * Worker for pattern-based wand placement. Similar to WandWorker but uses PatternPalette for multi-block matching and
  * IPlacementPattern for determining what to place at each position.
+ * 
+ * CLIENT-ONLY (spec v2.0.0, section 3.1): Pattern calculation happens on client, server never calls this.
  */
+@SideOnly(Side.CLIENT)
 public class PatternWandWorker {
 
     private final IWand wand;
@@ -32,7 +42,7 @@ public class PatternWandWorker {
     private final BlockItemResolver itemResolver;
 
     private final HashSet<Point3d> allCandidates = new HashSet<>();
-    
+
     private int uOffset = 0;
     private int vOffset = 0;
 
@@ -45,12 +55,16 @@ public class PatternWandWorker {
         this.palette = palette;
         this.itemResolver = new BlockItemResolver(world, player);
     }
-    
+
     /**
-     * Set the noise offset based on noise mode.
-     * FIXED: offset = (0, 0) - pattern aligned to placement origin
-     * WORLD: offset = world coordinates of start position
-     * RANDOM: offset = random value
+     * Set the noise offset based on noise mode. FIXED: offset = (0, 0) - pattern aligned to placement origin WORLD:
+     * offset = world coordinates of start position RANDOM: offset = random value
+     * 
+     * WORLD SEED SYNC (spec section 3.2, section 7 open item #1): For EnumNoiseMode.WORLD, this assumes world.getSeed()
+     * is synced between client and server. In vanilla Minecraft and Forge, this is guaranteed - the client world
+     * receives seed from server during world initialization. If using a modded server that doesn't sync seed, WORLD
+     * mode patterns may produce different results client vs server (but server doesn't recompute patterns anyway in
+     * v2.0.0).
      */
     public void setNoiseOffset(portablejim.bbw.basics.EnumNoiseMode noiseMode, Point3d startPos, long worldSeed) {
         switch (noiseMode) {
@@ -156,11 +170,8 @@ public class PatternWandWorker {
 
                 // Sample the pattern to see what should be placed here
                 // Apply noise offset based on noise mode
-                PaletteEntry entry = pattern.sample(
-                        currentCandidate.u + uOffset, 
-                        currentCandidate.v + vOffset, 
-                        palette, 
-                        worldSeed);
+                PaletteEntry entry = pattern
+                        .sample(currentCandidate.u + uOffset, currentCandidate.v + vOffset, palette, worldSeed);
 
                 // Add to placement list (even if it's a gap, for traversal continuity)
                 toPlace.put(currentPos, entry);

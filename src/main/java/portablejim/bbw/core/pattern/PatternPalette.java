@@ -151,8 +151,8 @@ public class PatternPalette {
     }
 
     /**
-     * Get a palette entry by non-gap index. Skips gaps and returns the Nth non-gap entry.
-     * This allows patterns to use indices 0, 1, 2... to reference the first, second, third non-gap entries.
+     * Get a palette entry by non-gap index. Skips gaps and returns the Nth non-gap entry. This allows patterns to use
+     * indices 0, 1, 2... to reference the first, second, third non-gap entries.
      * 
      * @param nonGapIndex Index into non-gap entries (0 = first non-gap, 1 = second non-gap, etc.)
      * @return The palette entry, or GAP if index is out of range

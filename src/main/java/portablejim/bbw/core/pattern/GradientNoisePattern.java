@@ -5,8 +5,8 @@ import java.util.Random;
 import net.minecraft.world.gen.NoiseGeneratorSimplex;
 
 /**
- * Gradient noise pattern that assigns blocks based on elevation ranges, like terrain generation.
- * Each block in the palette gets assigned a height range, and noise determines the "elevation" at each position.
+ * Gradient noise pattern that assigns blocks based on elevation ranges, like terrain generation. Each block in the
+ * palette gets assigned a height range, and noise determines the "elevation" at each position.
  */
 public class GradientNoisePattern implements IPlacementPattern {
 
@@ -51,8 +51,7 @@ public class GradientNoisePattern implements IPlacementPattern {
     }
 
     /**
-     * Sample multi-octave fractal noise at the given coordinates.
-     * Returns value in range [-1, 1].
+     * Sample multi-octave fractal noise at the given coordinates. Returns value in range [-1, 1].
      */
     private double sampleNoise(int u, int v) {
         double total = 0.0;

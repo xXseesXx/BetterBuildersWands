@@ -10,8 +10,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 
 import portablejim.bbw.core.items.IPatternWandItem;
-import portablejim.bbw.core.pattern.PaletteEntry;
-import portablejim.bbw.core.pattern.PatternPalette;
 
 /**
  * Container for the pattern wand GUI. Handles palette customization and synchronization.
@@ -66,7 +64,7 @@ public class ContainerPatternWand extends Container {
         if (slotIndex >= 0 && slotIndex < paletteInventory.getSizeInventory()) {
             ItemStack cursorStack = player.inventory.getItemStack();
             ItemStack slotStack = paletteInventory.getStackInSlot(slotIndex);
-            
+
             // Left click with item: set ghost slot to this item
             if (button == 0 && cursorStack != null && modifier != 1) {
                 net.minecraft.block.Block block = net.minecraft.block.Block.getBlockFromItem(cursorStack.getItem());
@@ -77,7 +75,7 @@ public class ContainerPatternWand extends Container {
                 }
                 return cursorStack; // Don't consume cursor item
             }
-            
+
             // Shift + Left click: increase stacksize
             if (button == 0 && modifier == 1 && slotStack != null) {
                 ItemStack newStack = slotStack.copy();
@@ -85,7 +83,7 @@ public class ContainerPatternWand extends Container {
                 paletteInventory.setInventorySlotContents(slotIndex, newStack);
                 return cursorStack;
             }
-            
+
             // Right click with item: set ghost slot with stacksize 1
             if (button == 1 && cursorStack != null) {
                 net.minecraft.block.Block block = net.minecraft.block.Block.getBlockFromItem(cursorStack.getItem());
@@ -96,7 +94,7 @@ public class ContainerPatternWand extends Container {
                 }
                 return cursorStack;
             }
-            
+
             // Right click on slot (no cursor item): decrease stacksize or clear
             if (button == 1 && cursorStack == null && slotStack != null) {
                 if (slotStack.stackSize > 1) {
@@ -108,17 +106,17 @@ public class ContainerPatternWand extends Container {
                 }
                 return null;
             }
-            
+
             // Middle click: pick up ghost item
             if (button == 2 && slotStack != null && player.capabilities.isCreativeMode) {
                 ItemStack pickStack = slotStack.copy();
                 pickStack.stackSize = slotStack.getMaxStackSize();
                 return pickStack;
             }
-            
+
             return cursorStack;
         }
-        
+
         // Normal slot behavior for player inventory
         return super.slotClick(slotIndex, button, modifier, player);
     }
@@ -127,15 +125,15 @@ public class ContainerPatternWand extends Container {
     public ItemStack transferStackInSlot(EntityPlayer player, int slotIndex) {
         // Shift-clicking: copy from player inventory to palette as ghost item
         Slot slot = (Slot) this.inventorySlots.get(slotIndex);
-        
+
         if (slot != null && slot.getHasStack()) {
             int paletteSlots = paletteInventory.getSizeInventory();
-            
+
             // Only handle shift-click FROM player inventory TO palette
             if (slotIndex >= paletteSlots) {
                 ItemStack sourceStack = slot.getStack();
                 net.minecraft.block.Block block = net.minecraft.block.Block.getBlockFromItem(sourceStack.getItem());
-                
+
                 // Only accept block items
                 if (block != null && block != net.minecraft.init.Blocks.air) {
                     // Find first empty palette slot
@@ -151,7 +149,7 @@ public class ContainerPatternWand extends Container {
                 }
             }
         }
-        
+
         // Never actually consume the source item
         return null;
     }
@@ -163,13 +161,13 @@ public class ContainerPatternWand extends Container {
         // Client side: send packet to server with palette data
         if (player.worldObj.isRemote) {
             NBTTagCompound paletteData = new NBTTagCompound();
-            
+
             // Build palette list
             net.minecraft.nbt.NBTTagList paletteList = new net.minecraft.nbt.NBTTagList();
             for (int i = 0; i < 27; i++) {
                 ItemStack stack = paletteInventory.getStackInSlot(i);
                 NBTTagCompound slotTag = new NBTTagCompound();
-                
+
                 if (stack != null) {
                     String itemName = net.minecraft.item.Item.itemRegistry.getNameForObject(stack.getItem());
                     if (itemName != null) {
@@ -178,12 +176,12 @@ public class ContainerPatternWand extends Container {
                         slotTag.setByte("Count", (byte) stack.stackSize);
                     }
                 }
-                
+
                 paletteList.appendTag(slotTag);
             }
-            
+
             paletteData.setTag("palette", paletteList);
-            
+
             // Send packet to server
             portablejim.bbw.BetterBuildersWandsMod.instance.networkWrapper
                     .sendToServer(new portablejim.bbw.network.PacketSyncPalette(paletteData));
@@ -211,7 +209,7 @@ public class ContainerPatternWand extends Container {
                             String blockName = slotTag.getString("id");
                             int damage = slotTag.hasKey("Damage") ? slotTag.getShort("Damage") : 0;
                             int count = slotTag.hasKey("Count") ? slotTag.getByte("Count") : 1;
-                            
+
                             // Recreate the item from block name, damage, and count
                             net.minecraft.item.Item item = (net.minecraft.item.Item) net.minecraft.item.Item.itemRegistry
                                     .getObject(blockName);
@@ -227,8 +225,8 @@ public class ContainerPatternWand extends Container {
     }
 
     /**
-     * Save the current palette configuration to the wand's NBT. Saves block type, metadata, and stacksize.
-     * Only called on server side.
+     * Save the current palette configuration to the wand's NBT. Saves block type, metadata, and stacksize. Only called
+     * on server side.
      */
     private void savePaletteToWand() {
         NBTTagCompound itemNBT = wandStack.hasTagCompound() ? wandStack.getTagCompound() : new NBTTagCompound();
@@ -241,7 +239,7 @@ public class ContainerPatternWand extends Container {
         for (int i = 0; i < 27; i++) {
             ItemStack stack = paletteInventory.getStackInSlot(i);
             NBTTagCompound slotTag = new NBTTagCompound();
-            
+
             if (stack != null) {
                 // Save item ID, damage value (metadata), and stacksize
                 String itemName = net.minecraft.item.Item.itemRegistry.getNameForObject(stack.getItem());
@@ -251,11 +249,16 @@ public class ContainerPatternWand extends Container {
                     slotTag.setByte("Count", (byte) stack.stackSize);
                 }
             }
-            
+
             paletteList.appendTag(slotTag);
         }
 
         bbwNBT.setTag("palette", paletteList);
+
+        // Increment palette version for TOCTOU protection (spec section 1.3)
+        short currentVersion = bbwNBT.hasKey("paletteVersion") ? bbwNBT.getShort("paletteVersion") : 0;
+        bbwNBT.setShort("paletteVersion", (short) (currentVersion + 1));
+
         itemNBT.setTag("bbw", bbwNBT);
         wandStack.setTagCompound(itemNBT);
     }
@@ -296,7 +299,7 @@ public class ContainerPatternWand extends Container {
             // Ghost slots: don't accept items through normal means
             return false;
         }
-        
+
         @Override
         public void putStack(ItemStack stack) {
             // Allow any stacksize through inventory.setInventorySlotContents

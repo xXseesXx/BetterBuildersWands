@@ -100,7 +100,7 @@ public class KeyEvents {
                 BetterBuildersWandsMod.instance.networkWrapper.sendToServer(
                         new portablejim.bbw.network.PacketPatternWandUpdate(
                                 portablejim.bbw.network.PacketPatternWandUpdate.ACTION_CYCLE_NEXT));
-                
+
                 // Update client-side for immediate feedback
                 wandItem.cyclePattern(heldItem, true);
                 player.addChatMessage(
@@ -113,7 +113,7 @@ public class KeyEvents {
                 BetterBuildersWandsMod.instance.networkWrapper.sendToServer(
                         new portablejim.bbw.network.PacketPatternWandUpdate(
                                 portablejim.bbw.network.PacketPatternWandUpdate.ACTION_CYCLE_PREV));
-                
+
                 // Update client-side for immediate feedback
                 wandItem.cyclePattern(heldItem, false);
                 player.addChatMessage(
@@ -132,17 +132,17 @@ public class KeyEvents {
                 if (heldItem.getItem() instanceof portablejim.bbw.core.items.ItemPatternWand) {
                     portablejim.bbw.core.items.ItemPatternWand itemPatternWand = (portablejim.bbw.core.items.ItemPatternWand) heldItem
                             .getItem();
-                    
+
                     int oldScale = itemPatternWand.getPatternScale(heldItem);
-                    
+
                     // Send packet to server
                     BetterBuildersWandsMod.instance.networkWrapper.sendToServer(
                             new portablejim.bbw.network.PacketPatternWandUpdate(
                                     portablejim.bbw.network.PacketPatternWandUpdate.ACTION_SCALE_UP));
-                    
+
                     // Update client-side for immediate feedback
                     itemPatternWand.adjustScale(heldItem, player, 1);
-                    
+
                     int newScale = itemPatternWand.getPatternScale(heldItem);
                     if (newScale != oldScale) {
                         player.addChatMessage(
@@ -155,17 +155,17 @@ public class KeyEvents {
                 if (heldItem.getItem() instanceof portablejim.bbw.core.items.ItemPatternWand) {
                     portablejim.bbw.core.items.ItemPatternWand itemPatternWand = (portablejim.bbw.core.items.ItemPatternWand) heldItem
                             .getItem();
-                    
+
                     int oldScale = itemPatternWand.getPatternScale(heldItem);
-                    
+
                     // Send packet to server
                     BetterBuildersWandsMod.instance.networkWrapper.sendToServer(
                             new portablejim.bbw.network.PacketPatternWandUpdate(
                                     portablejim.bbw.network.PacketPatternWandUpdate.ACTION_SCALE_DOWN));
-                    
+
                     // Update client-side for immediate feedback
                     itemPatternWand.adjustScale(heldItem, player, -1);
-                    
+
                     int newScale = itemPatternWand.getPatternScale(heldItem);
                     if (newScale != oldScale) {
                         player.addChatMessage(
@@ -176,29 +176,28 @@ public class KeyEvents {
 
             isPressedScaleUp = currentScaleUp;
             isPressedScaleDown = currentScaleDown;
-            
+
             // Noise mode cycling
             boolean currentNoiseMode = keyBindingNoiseMode.isPressed();
-            
+
             if (currentNoiseMode && !isPressedNoiseMode) {
                 if (heldItem.getItem() instanceof portablejim.bbw.core.items.ItemPatternWand) {
                     portablejim.bbw.core.items.ItemPatternWand itemPatternWand = (portablejim.bbw.core.items.ItemPatternWand) heldItem
                             .getItem();
-                    
+
                     // Send packet to server
                     BetterBuildersWandsMod.instance.networkWrapper.sendToServer(
                             new portablejim.bbw.network.PacketPatternWandUpdate(
                                     portablejim.bbw.network.PacketPatternWandUpdate.ACTION_NOISE_MODE));
-                    
+
                     // Update client-side for immediate feedback
                     itemPatternWand.cycleNoiseMode(heldItem);
-                    
+
                     portablejim.bbw.basics.EnumNoiseMode newMode = itemPatternWand.getNoiseMode(heldItem);
-                    player.addChatMessage(
-                            new net.minecraft.util.ChatComponentText("§bNoise Mode: §f" + newMode.name));
+                    player.addChatMessage(new net.minecraft.util.ChatComponentText("§bNoise Mode: §f" + newMode.name));
                 }
             }
-            
+
             isPressedNoiseMode = currentNoiseMode;
         } else {
             // Reset state when not holding pattern wand

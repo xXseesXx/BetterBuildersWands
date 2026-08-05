@@ -118,6 +118,11 @@ public class BetterBuildersWandsMod {
         networkWrapper.registerMessage(PacketSyncPalette.Handler.class, PacketSyncPalette.class, 3, Side.SERVER);
         networkWrapper
                 .registerMessage(PacketPatternWandUpdate.Handler.class, PacketPatternWandUpdate.class, 4, Side.SERVER);
+        networkWrapper.registerMessage(
+                portablejim.bbw.network.PacketPlacePatternBlocks.Handler.class,
+                portablejim.bbw.network.PacketPlacePatternBlocks.class,
+                5,
+                Side.SERVER);
 
         if (Loader.isModLoaded("appliedenergistics2")) {
             networkWrapper.registerMessage(
