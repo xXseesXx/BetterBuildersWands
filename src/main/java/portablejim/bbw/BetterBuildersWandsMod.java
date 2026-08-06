@@ -24,6 +24,7 @@ import cpw.mods.fml.common.network.NetworkRegistry;
 import cpw.mods.fml.common.network.simpleimpl.SimpleNetworkWrapper;
 import cpw.mods.fml.common.registry.GameRegistry;
 import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 import portablejim.bbw.compat.architecturecraft.ArchitectureCraftCustomMapping;
 import portablejim.bbw.compat.forestrymc.ForestryMCCustomMapping;
 import portablejim.bbw.compat.ztones.Ztones;
@@ -31,6 +32,7 @@ import portablejim.bbw.core.ConfigValues;
 import portablejim.bbw.core.OopsCommand;
 import portablejim.bbw.core.conversion.CustomMappingManager;
 import portablejim.bbw.core.conversion.StackedBlockManager;
+import portablejim.bbw.core.pattern.PatternRegistry;
 import portablejim.bbw.core.items.ItemRestrictedWandAdvanced;
 import portablejim.bbw.core.items.ItemRestrictedWandBasic;
 import portablejim.bbw.core.items.ItemUnrestrictedWand;
@@ -88,9 +90,20 @@ public class BetterBuildersWandsMod {
     public StackedBlockManager blockCache;
     public CustomMappingManager mappingManager;
 
+    // Pattern registry for scripted patterns (client-side only, but field must not be @SideOnly to avoid classloading issues)
+    public static PatternRegistry patternRegistry;
+
     @EventHandler
     public void preInit(FMLPreInitializationEvent event) {
         logger = event.getModLog();
+
+        // Initialize pattern registry (client-side only)
+        if (event.getSide().isClient()) {
+            patternRegistry = new PatternRegistry();
+            patternRegistry.loadPatterns();
+            logger.info("Pattern registry initialized with " + 
+                        patternRegistry.getPatternIds().length + " patterns");
+        }
 
         itemStoneWand = new ItemRestrictedWandBasic(new RestrictedWand(5));
         itemIronWand = new ItemRestrictedWandAdvanced(new RestrictedWand(9));

@@ -103,9 +103,18 @@ public class KeyEvents {
 
                 // Update client-side for immediate feedback
                 wandItem.cyclePattern(heldItem, true);
-                player.addChatMessage(
-                        new net.minecraft.util.ChatComponentText(
-                                "§bPattern: §f" + wandItem.getPattern(heldItem).getName()));
+                
+                // Display pattern name (with null check)
+                portablejim.bbw.core.pattern.IPlacementPattern pattern = wandItem.getPattern(heldItem);
+                if (pattern != null) {
+                    player.addChatMessage(
+                            new net.minecraft.util.ChatComponentText(
+                                    "§bPattern: §f" + pattern.getName()));
+                } else {
+                    player.addChatMessage(
+                            new net.minecraft.util.ChatComponentText(
+                                    "§cError: No pattern available"));
+                }
             }
 
             if (currentPatternPrev && !isPressedPatternPrev) {
@@ -116,9 +125,18 @@ public class KeyEvents {
 
                 // Update client-side for immediate feedback
                 wandItem.cyclePattern(heldItem, false);
-                player.addChatMessage(
-                        new net.minecraft.util.ChatComponentText(
-                                "§bPattern: §f" + wandItem.getPattern(heldItem).getName()));
+                
+                // Display pattern name (with null check)
+                portablejim.bbw.core.pattern.IPlacementPattern pattern = wandItem.getPattern(heldItem);
+                if (pattern != null) {
+                    player.addChatMessage(
+                            new net.minecraft.util.ChatComponentText(
+                                    "§bPattern: §f" + pattern.getName()));
+                } else {
+                    player.addChatMessage(
+                            new net.minecraft.util.ChatComponentText(
+                                    "§cError: No pattern available"));
+                }
             }
 
             isPressedPatternNext = currentPatternNext;

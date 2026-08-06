@@ -13,11 +13,22 @@ import com.google.gson.JsonParser;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import portablejim.bbw.BetterBuildersWandsMod;
+import portablejim.bbw.patterns.scripted.PatternLoadException;
+import portablejim.bbw.patterns.scripted.PatternScriptLoader;
+import portablejim.bbw.patterns.scripted.ScriptedPattern;
 
 /**
- * Client-side only pattern registry for loading player-authored pattern definitions from JSON. Implements
+ * Client-side only pattern registry for loading player-authored pattern definitions from JSON and Lua. Implements
  * CLIENT_AUTHORITATIVE_PATTERN_SPEC v2.0.0, section 4.
- * 
+ * <p>
+ * Supports two pattern types:
+ * <ul>
+ * <li>JSON patterns: Static grid-based patterns defined in {@code .json} files</li>
+ * <li>Lua patterns: Programmable patterns defined in {@code .lua} scripts</li>
+ * </ul>
+ * <p>
+ * Lua patterns are registered with a "lua:" prefix (e.g., "lua:checkerboard") to distinguish them from JSON patterns.
+ * <p>
  * Server never sees or parses these files - only final (pos, paletteIdx) pairs from client.
  */
 @SideOnly(Side.CLIENT)
@@ -28,9 +39,10 @@ public class PatternRegistry {
     private static final JsonParser JSON_PARSER = new JsonParser();
 
     private final Map<String, IPlacementPattern> patterns = new HashMap<>();
+    private PatternScriptLoader scriptLoader;
 
     /**
-     * Load all pattern definitions from config/betterbuilderswands/patterns/*.json
+     * Load all pattern definitions from config/betterbuilderswands/patterns/*.json and *.lua
      */
     public void loadPatterns() {
         patterns.clear();
@@ -39,18 +51,41 @@ public class PatternRegistry {
         if (!patternDir.exists()) {
             patternDir.mkdirs();
             BetterBuildersWandsMod.logger.info("Created pattern directory: " + PATTERN_DIR);
-            return;
         }
 
+        // Initialize script loader if not already done
+        if (scriptLoader == null) {
+            File configDir = patternDir.getParentFile(); // Get config/betterbuilderswands/
+            scriptLoader = new PatternScriptLoader(configDir);
+        }
+
+        // Load JSON patterns
+        int jsonCount = loadJsonPatterns(patternDir);
+
+        // Load Lua patterns
+        int luaCount = loadLuaPatterns();
+
+        BetterBuildersWandsMod.logger.info("Loaded " + jsonCount + " JSON patterns and " + luaCount + " Lua patterns");
+    }
+
+    /**
+     * Load JSON pattern definitions.
+     * 
+     * @param patternDir Pattern directory
+     * @return Number of patterns loaded
+     */
+    private int loadJsonPatterns(File patternDir) {
         File[] jsonFiles = patternDir.listFiles((dir, name) -> name.toLowerCase().endsWith(".json"));
         if (jsonFiles == null || jsonFiles.length == 0) {
-            BetterBuildersWandsMod.logger.info("No custom pattern definitions found in " + PATTERN_DIR);
-            return;
+            BetterBuildersWandsMod.logger.info("No JSON pattern definitions found in " + PATTERN_DIR);
+            return 0;
         }
 
+        int loaded = 0;
         for (File jsonFile : jsonFiles) {
             try {
                 loadPattern(jsonFile);
+                loaded++;
             } catch (Exception e) {
                 BetterBuildersWandsMod.logger
                         .error("Failed to load pattern from " + jsonFile.getName() + ": " + e.getMessage());
@@ -58,7 +93,44 @@ public class PatternRegistry {
             }
         }
 
-        BetterBuildersWandsMod.logger.info("Loaded " + patterns.size() + " custom patterns");
+        return loaded;
+    }
+
+    /**
+     * Load Lua pattern scripts.
+     * 
+     * @return Number of patterns loaded
+     */
+    private int loadLuaPatterns() {
+        if (scriptLoader == null) {
+            return 0;
+        }
+
+        java.util.List<File> luaFiles = scriptLoader.discoverPatterns();
+        if (luaFiles.isEmpty()) {
+            BetterBuildersWandsMod.logger.info("No Lua pattern scripts found in " + PATTERN_DIR);
+            return 0;
+        }
+
+        int loaded = 0;
+        for (File luaFile : luaFiles) {
+            try {
+                String patternName = scriptLoader.getPatternName(luaFile);
+                ScriptedPattern pattern = scriptLoader.loadPattern(patternName);
+
+                // Register with "lua:" prefix to distinguish from JSON patterns
+                patterns.put("lua:" + patternName, pattern);
+                loaded++;
+
+                BetterBuildersWandsMod.logger.info("Loaded Lua pattern: " + patternName);
+
+            } catch (PatternLoadException e) {
+                BetterBuildersWandsMod.logger.error(e.getUserMessage());
+                // Continue loading other patterns
+            }
+        }
+
+        return loaded;
     }
 
     /**

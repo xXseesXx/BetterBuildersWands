@@ -45,8 +45,33 @@ import portablejim.bbw.shims.IWorldShim;
 public class ItemPatternWand extends Item implements IPatternWandItem {
 
     private final IWand wand;
-    private final Map<String, PatternWithPalette> patterns = new HashMap<>();
+    // Hardcoded fallback patterns (for safety if registry fails or is empty)
+    private final Map<String, PatternWithPalette> hardcodedPatterns = new HashMap<>();
     private String defaultPatternId = "checkerboard";
+
+    /**
+     * Get pattern from registry first, then fall back to hardcoded.
+     */
+    private IPlacementPattern getPatternFromRegistry(String id) {
+        if (BetterBuildersWandsMod.patternRegistry != null) {
+            IPlacementPattern pattern = BetterBuildersWandsMod.patternRegistry.getPattern(id);
+            if (pattern != null) {
+                return pattern;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Get all available pattern IDs from both registry and hardcoded sources.
+     */
+    private String[] getAllPatternIds() {
+        if (BetterBuildersWandsMod.patternRegistry != null) {
+            return BetterBuildersWandsMod.patternRegistry.getPatternIds();
+        }
+        // Fallback to hardcoded patterns only
+        return hardcodedPatterns.keySet().toArray(new String[0]);
+    }
 
     /**
      * Helper class to bundle pattern and palette together.
@@ -82,46 +107,46 @@ public class ItemPatternWand extends Item implements IPatternWandItem {
                                                                                 // from GUI
         int[] checkerCells = { 0, 1, 1, 0 };
         GridPattern checkerPattern = new GridPattern("Checkerboard", 2, 2, checkerCells);
-        patterns.put("checkerboard", new PatternWithPalette(checkerPattern, new PatternPalette(checkerPalette)));
+        hardcodedPatterns.put("checkerboard", new PatternWithPalette(checkerPattern, new PatternPalette(checkerPalette)));
 
         // Horizontal stripes - alternates between slot 0 and 1
         int[] stripeCells = { 0, 0, 1, 1 };
         GridPattern stripePattern = new GridPattern("Stripes", 2, 2, stripeCells);
-        patterns.put("stripes", new PatternWithPalette(stripePattern, new PatternPalette(checkerPalette)));
+        hardcodedPatterns.put("stripes", new PatternWithPalette(stripePattern, new PatternPalette(checkerPalette)));
 
         // 3x3 grid - uses first 2 slots in a frame pattern
         int[] frameCells = { 0, 0, 0, 0, 1, 0, 0, 0, 0 };
         GridPattern framePattern = new GridPattern("Frame", 3, 3, frameCells);
-        patterns.put("frame", new PatternWithPalette(framePattern, new PatternPalette(checkerPalette)));
+        hardcodedPatterns.put("frame", new PatternWithPalette(framePattern, new PatternPalette(checkerPalette)));
 
         // Diagonal pattern
         int[] diagonalCells = { 0, 1, 0, 1, 0, 1, 0, 1, 0 };
         GridPattern diagonalPattern = new GridPattern("Diagonal", 3, 3, diagonalCells);
-        patterns.put("diagonal", new PatternWithPalette(diagonalPattern, new PatternPalette(checkerPalette)));
+        hardcodedPatterns.put("diagonal", new PatternWithPalette(diagonalPattern, new PatternPalette(checkerPalette)));
 
         // TRUE RANDOM - Each block position gets a weighted random selection
         RandomPattern randomPattern = new RandomPattern("Random", 42069L);
-        patterns.put("random", new PatternWithPalette(randomPattern, new PatternPalette(checkerPalette)));
+        hardcodedPatterns.put("random", new PatternWithPalette(randomPattern, new PatternPalette(checkerPalette)));
 
         // FINE NOISE - High frequency noise for speckled appearance
         NoisePattern fineNoisePattern = new NoisePattern("Fine Noise", 0.25, 3, 54321L);
-        patterns.put("fine_noise", new PatternWithPalette(fineNoisePattern, new PatternPalette(checkerPalette)));
+        hardcodedPatterns.put("fine_noise", new PatternWithPalette(fineNoisePattern, new PatternPalette(checkerPalette)));
 
         // MEDIUM NOISE - Balanced noise pattern
         NoisePattern mediumNoisePattern = new NoisePattern("Medium Noise", 0.15, 2, 12345L);
-        patterns.put("medium_noise", new PatternWithPalette(mediumNoisePattern, new PatternPalette(checkerPalette)));
+        hardcodedPatterns.put("medium_noise", new PatternWithPalette(mediumNoisePattern, new PatternPalette(checkerPalette)));
 
         // TERRAIN - Large smooth gradients like terrain generation
         GradientNoisePattern terrainPattern = new GradientNoisePattern("Terrain", 0.05, 3, 98765L);
-        patterns.put("terrain", new PatternWithPalette(terrainPattern, new PatternPalette(checkerPalette)));
+        hardcodedPatterns.put("terrain", new PatternWithPalette(terrainPattern, new PatternPalette(checkerPalette)));
 
         // ROUGH TERRAIN - More varied terrain-like pattern
         GradientNoisePattern roughTerrainPattern = new GradientNoisePattern("Rough Terrain", 0.08, 4, 11111L);
-        patterns.put("rough_terrain", new PatternWithPalette(roughTerrainPattern, new PatternPalette(checkerPalette)));
+        hardcodedPatterns.put("rough_terrain", new PatternWithPalette(roughTerrainPattern, new PatternPalette(checkerPalette)));
 
         // LAYERS - Very low frequency for large horizontal layers
         GradientNoisePattern layersPattern = new GradientNoisePattern("Layers", 0.02, 2, 77777L);
-        patterns.put("layers", new PatternWithPalette(layersPattern, new PatternPalette(checkerPalette)));
+        hardcodedPatterns.put("layers", new PatternWithPalette(layersPattern, new PatternPalette(checkerPalette)));
 
         // Set default
         defaultPatternId = "checkerboard";
@@ -315,9 +340,36 @@ public class ItemPatternWand extends Item implements IPatternWandItem {
     public IPlacementPattern getPattern(ItemStack wand) {
         String patternId = getPatternId(wand);
 
-        // Get base pattern from registry
-        PatternWithPalette pwp = patterns.get(patternId);
-        IPlacementPattern basePattern = pwp != null ? pwp.pattern : patterns.get(defaultPatternId).pattern;
+        // Try registry first
+        IPlacementPattern pattern = getPatternFromRegistry(patternId);
+        if (pattern != null) {
+            // Apply scaling if set
+            int scale = getPatternScale(wand);
+            if (scale > 1) {
+                return new ScaledPattern(pattern, scale);
+            }
+            return pattern;
+        }
+
+        // Fallback to hardcoded patterns
+        PatternWithPalette pwp = hardcodedPatterns.get(patternId);
+        IPlacementPattern basePattern = null;
+        
+        if (pwp != null) {
+            basePattern = pwp.pattern;
+        } else {
+            // Try default pattern
+            PatternWithPalette defaultPwp = hardcodedPatterns.get(defaultPatternId);
+            if (defaultPwp != null) {
+                basePattern = defaultPwp.pattern;
+            }
+        }
+
+        // If still null, log error and return null (caller must handle)
+        if (basePattern == null) {
+            BetterBuildersWandsMod.logger.error("No pattern found for ID '" + patternId + "' and no default pattern available!");
+            return null;
+        }
 
         // Apply scaling if set
         int scale = getPatternScale(wand);
@@ -466,7 +518,13 @@ public class ItemPatternWand extends Item implements IPatternWandItem {
     @Override
     public void cyclePattern(ItemStack wand, boolean forward) {
         String currentId = getPatternId(wand);
-        String[] patternIds = patterns.keySet().toArray(new String[0]);
+        String[] patternIds = getAllPatternIds();
+
+        // Guard against empty pattern array (prevents division by zero)
+        if (patternIds.length == 0) {
+            BetterBuildersWandsMod.logger.error("Cannot cycle patterns: no patterns available!");
+            return;
+        }
 
         int currentIndex = 0;
         for (int i = 0; i < patternIds.length; i++) {
