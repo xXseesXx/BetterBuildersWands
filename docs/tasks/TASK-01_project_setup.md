@@ -1,15 +1,15 @@
 # TASK-01: Project Setup & Dependencies
 
 ## Status
-- [x] Not Started
+- [ ] Not Started
 - [ ] In Progress
-- [ ] Complete
+- [x] Complete
 - [ ] Blocked
 
 ## Assignment
-**Assigned To:** Unassigned
+**Assigned To:** Kiro AI Agent
 **Estimated Effort:** 4 hours
-**Actual Effort:** _(fill after completion)_
+**Actual Effort:** ~30 minutes (automated)
 
 ---
 
