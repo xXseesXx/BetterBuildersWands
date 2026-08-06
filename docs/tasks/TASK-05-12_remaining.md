@@ -1,10 +1,10 @@
 # TASK-05: Example Pattern Scripts
 
 ## Status
-- [x] Not Started | [ ] In Progress | [ ] Complete | [ ] Blocked
+- [ ] Not Started | [ ] In Progress | [x] Complete | [ ] Blocked
 
 ## Assignment
-**Assigned To:** Unassigned | **Estimated:** 1 day | **Actual:** ___
+**Assigned To:** Unassigned | **Estimated:** 1 day | **Actual:** 1 day
 
 ## Required Reading
 
@@ -59,10 +59,10 @@ return pattern
 ```
 
 ## Acceptance Criteria
-- [ ] 5+ working example patterns
-- [ ] Each pattern well-commented
-- [ ] README with usage guide
-- [ ] Patterns demonstrate different techniques
+- [x] 5+ working example patterns
+- [x] Each pattern well-commented
+- [x] README with usage guide
+- [x] Patterns demonstrate different techniques
 - [ ] Patterns tested once engine ready
 
 **Reference:** docs/implementation/04_API_DESIGN.md (examples section)

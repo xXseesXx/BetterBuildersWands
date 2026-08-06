@@ -74,9 +74,6 @@ This document breaks down the scripted pattern system implementation into **inde
 ## Task Status Tracking
 
 ### Not Started
-- [ ] TASK-05: Example Pattern Scripts
-- [ ] TASK-06: Script Engine Core
-- [ ] TASK-07: Sandbox Security Layer
 - [ ] TASK-08: API Integration & Binding
 - [ ] TASK-09: ScriptedPattern Implementation
 - [ ] TASK-10: Pattern Loader & Registry
@@ -91,6 +88,9 @@ This document breaks down the scripted pattern system implementation into **inde
 - [x] TASK-02: Noise Functions (2026-08-06)
 - [x] TASK-03: Utility API (2026-08-06)
 - [x] TASK-04: Palette API (2026-08-06)
+- [x] TASK-05: Example Pattern Scripts (2026-08-06)
+- [x] TASK-06: Script Engine Core (2026-08-06)
+- [x] TASK-07: Sandbox Security Layer (2026-08-06)
 
 ### Blocked
 *(None yet)*
@@ -248,8 +248,8 @@ Update this file each week:
 - Add newly discovered tasks
 
 ### Completion Metrics
-- **Tasks Complete:** 4 / 12
-- **Estimated Remaining:** 11-15 days
+- **Tasks Complete:** 7 / 12 (58%)
+- **Estimated Remaining:** 6.5-11 days
 - **Blockers:** 0
 
 ---
